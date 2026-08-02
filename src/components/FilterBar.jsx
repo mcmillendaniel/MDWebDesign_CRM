@@ -1,10 +1,12 @@
-import { PIPELINE_STAGES } from '../shared/constants.js';
+import { PIPELINE_STAGES, UNSCANNED_BUILD_TYPE } from '../shared/constants.js';
 
 const field = 'rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-sky-500 focus:outline-none';
 
-// v1 filter set (locked): Pipeline Stage, SEO Score range, Lead Score,
+// Filter set: Pipeline Stage, Build Type, SEO Score range, Lead Score,
 // Last Activity Date. Add new fields here + in server LIST_FILTERS.
-export default function FilterBar({ filters, onChange }) {
+// `buildTypes` is { values, unscanned } from the API — only the build types
+// actually present in the database are offered.
+export default function FilterBar({ filters, onChange, buildTypes }) {
   const set = (key) => (e) => onChange({ ...filters, [key]: e.target.value });
   const active = Object.values(filters).some((v) => v !== '');
 
@@ -17,6 +19,23 @@ export default function FilterBar({ filters, onChange }) {
           {PIPELINE_STAGES.map((s) => (
             <option key={s}>{s}</option>
           ))}
+        </select>
+      </label>
+      <label className="text-xs text-slate-500">
+        Build type
+        {/* Capped so the longest platform name doesn't stretch the filter bar. */}
+        <select
+          className={`${field} mt-1 block max-w-[14rem]`}
+          value={filters.buildType}
+          onChange={set('buildType')}
+        >
+          <option value="">All build types</option>
+          {(buildTypes?.values ?? []).map((b) => (
+            <option key={b}>{b}</option>
+          ))}
+          {buildTypes?.unscanned > 0 && (
+            <option value={UNSCANNED_BUILD_TYPE}>Not scanned yet ({buildTypes.unscanned})</option>
+          )}
         </select>
       </label>
       <label className="text-xs text-slate-500">
@@ -49,7 +68,8 @@ export default function FilterBar({ filters, onChange }) {
       {active && (
         <button
           className="mb-0.5 text-xs font-medium text-sky-600 hover:underline"
-          onClick={() => onChange({ stage: '', seoMin: '', seoMax: '', leadScore: '', activityFrom: '', activityTo: '' })}
+          // Derived from the current keys so a new filter can't be missed here.
+          onClick={() => onChange(Object.fromEntries(Object.keys(filters).map((k) => [k, ''])))}
         >
           Clear filters
         </button>

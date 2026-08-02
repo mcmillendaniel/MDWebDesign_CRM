@@ -5,6 +5,7 @@ import { formatDate, seoScoreClasses } from '../utils.js';
 const COLUMNS = [
   { key: 'businessName', label: 'Business Name' },
   { key: 'contactName', label: 'Contact Name' },
+  { key: 'buildType', label: 'Build Type' },
   { key: 'seoScore', label: 'SEO Score' },
   { key: 'leadScore', label: 'Lead Score' },
   { key: 'pipelineStage', label: 'Pipeline Stage' },
@@ -59,6 +60,21 @@ export default function ProspectTable({ prospects }) {
                 {p.nameAlert && <span title={p.nameAlert.message} className="ml-1 text-amber-500">⚠</span>}
               </td>
               <td className="px-4 py-3 text-slate-600">{p.contactName || '—'}</td>
+              <td className="px-4 py-3">
+                {p.buildType ? (
+                  // "Custom / hand-built" is the high-value signal — same violet
+                  // highlight the prospect detail page uses.
+                  <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ${
+                    p.buildType === 'Custom / hand-built'
+                      ? 'bg-violet-100 text-violet-700'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}>
+                    {p.buildType}
+                  </span>
+                ) : (
+                  <span className="text-slate-400">—</span>
+                )}
+              </td>
               <td className="px-4 py-3">
                 {p.seoScore != null ? (
                   <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${seoScoreClasses(p.seoScore)}`}>

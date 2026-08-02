@@ -8,7 +8,13 @@ import {
   staffToJson,
   activityToJson,
 } from './db.js';
-import { PIPELINE_STAGES, ACTIVITY_METHODS, CALL_RESULTS, CONTACT_TYPES } from '../src/shared/constants.js';
+import {
+  PIPELINE_STAGES,
+  ACTIVITY_METHODS,
+  CALL_RESULTS,
+  CONTACT_TYPES,
+  UNSCANNED_BUILD_TYPE,
+} from '../src/shared/constants.js';
 import { runScan } from './scan/scanner.js';
 import { applyScanResult } from './scan/merge.js';
 import {
@@ -32,6 +38,16 @@ const CALL_RESULT_VALUES = CALL_RESULTS.map((r) => r.value);
 // ---------------------------------------------------------------------------
 const LIST_FILTERS = [
   { key: 'stage', clause: 'p.pipeline_stage = ?', value: (v) => v },
+  {
+    key: 'buildType',
+    clause: 'p.build_type = ?',
+    value: (v) => v,
+    // build_type is NULL until the prospect is scanned; this sentinel finds those.
+    sentinel: {
+      value: UNSCANNED_BUILD_TYPE,
+      clause: "(p.build_type IS NULL OR p.build_type = '')",
+    },
+  },
   { key: 'seoMin', clause: 'p.seo_score >= ?', value: (v) => Number(v) },
   { key: 'seoMax', clause: 'p.seo_score <= ?', value: (v) => Number(v) },
   { key: 'leadScore', clause: 'p.lead_score = ?', value: (v) => Number(v) },
@@ -54,10 +70,13 @@ router.get('/prospects', (req, res) => {
 
   for (const f of LIST_FILTERS) {
     const raw = req.query[f.key];
-    if (raw !== undefined && raw !== '') {
-      where.push(f.clause);
-      params.push(f.value(raw));
+    if (raw === undefined || raw === '') continue;
+    if (f.sentinel && raw === f.sentinel.value) {
+      where.push(f.sentinel.clause); // takes no bound parameter
+      continue;
     }
+    where.push(f.clause);
+    params.push(f.value(raw));
   }
 
   // Search: business name, contact name, and phone number first and foremost.
@@ -87,6 +106,20 @@ router.get('/prospects', (req, res) => {
     ORDER BY p.updated_at DESC`;
 
   res.json(db.prepare(sql).all(...params).map(prospectToJson));
+});
+
+// Build-type filter options. Taken from the data rather than the scanner's
+// fingerprint table so the dropdown only offers values that can return rows —
+// including ones written by older scans.
+router.get('/build-types', (req, res) => {
+  const values = db
+    .prepare("SELECT DISTINCT build_type FROM prospects WHERE build_type IS NOT NULL AND build_type != '' ORDER BY build_type")
+    .all()
+    .map((r) => r.build_type);
+  const unscanned = db
+    .prepare("SELECT COUNT(*) AS n FROM prospects WHERE build_type IS NULL OR build_type = ''")
+    .get().n;
+  res.json({ values, unscanned });
 });
 
 // ---------------------------------------------------------------------------

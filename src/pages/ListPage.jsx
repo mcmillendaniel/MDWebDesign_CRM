@@ -7,7 +7,15 @@ import AddProspectModal from '../components/AddProspectModal.jsx';
 import ImportSpreadsheetModal from '../components/ImportSpreadsheetModal.jsx';
 import { btnPrimary, btnSecondary } from '../components/Modal.jsx';
 
-const EMPTY_FILTERS = { stage: '', seoMin: '', seoMax: '', leadScore: '', activityFrom: '', activityTo: '' };
+const EMPTY_FILTERS = {
+  stage: '',
+  buildType: '',
+  seoMin: '',
+  seoMax: '',
+  leadScore: '',
+  activityFrom: '',
+  activityTo: '',
+};
 
 export default function ListPage() {
   const [prospects, setProspects] = useState([]);
@@ -16,6 +24,7 @@ export default function ListPage() {
   const [view, setView] = useState('table');
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [buildTypes, setBuildTypes] = useState({ values: [], unscanned: 0 });
   const [error, setError] = useState(null);
   const fileRef = useRef(null);
 
@@ -33,6 +42,21 @@ export default function ListPage() {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
   }, [load]);
+
+  // Filter options come from the whole table, so they're loaded separately from
+  // the (filtered) list. Scans run on the detail page, which remounts this one
+  // on the way back — imports refresh it explicitly.
+  const loadBuildTypes = useCallback(async () => {
+    try {
+      setBuildTypes(await api.listBuildTypes());
+    } catch {
+      // A filter-options hiccup shouldn't blank the list; leave the last set.
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBuildTypes();
+  }, [loadBuildTypes]);
 
   async function handleStageChange(id, stage) {
     // Optimistic update so the card lands instantly.
@@ -65,6 +89,7 @@ export default function ListPage() {
       if (!window.confirm(`Import will REPLACE all current data with this backup (${counts}). Continue?`)) return;
       await api.importData(data);
       load();
+      loadBuildTypes();
     } catch (err) {
       setError(`Import failed: ${err.message}`);
     }
@@ -106,7 +131,7 @@ export default function ListPage() {
         </div>
       </div>
 
-      <FilterBar filters={filters} onChange={setFilters} />
+      <FilterBar filters={filters} onChange={setFilters} buildTypes={buildTypes} />
 
       {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
@@ -118,7 +143,10 @@ export default function ListPage() {
 
       {showAdd && <AddProspectModal onClose={() => setShowAdd(false)} />}
       {showImport && (
-        <ImportSpreadsheetModal onClose={() => setShowImport(false)} onImported={load} />
+        <ImportSpreadsheetModal
+          onClose={() => setShowImport(false)}
+          onImported={() => { load(); loadBuildTypes(); }}
+        />
       )}
     </div>
   );

@@ -79,8 +79,14 @@ changes on its own).
 ### B. The CRM
 
 - **Prospect list** — table or kanban view, with search (business name,
-  contact name, phone) and filters (pipeline stage, SEO score range, lead
-  score, last activity date).
+  contact name, phone) and filters (pipeline stage, build type, SEO score
+  range, lead score, last activity date). The table shows Build Type as a
+  column too, and every column sorts.
+- **Build type filter** — narrow the list to one platform ("show me everyone
+  on Wix"), or pick **Not scanned yet** to find prospects still waiting on a
+  scan. The dropdown only lists build types that actually exist in your data,
+  so an option is never a dead end. Build type is filled in by the scan, so a
+  prospect stays under "Not scanned yet" until you run one.
 - **Prospect detail page** — everything about one prospect: scan results,
   contacts, staff, lead score, pipeline stage, and activity history.
 - **Two separate scores, shown side by side:**

@@ -22,6 +22,7 @@ export const api = {
     );
     return request(`/prospects?${qs}`);
   },
+  listBuildTypes: () => request('/build-types'),
   createProspect: (body) => request('/prospects', { method: 'POST', body }),
   getProspect: (id) => request(`/prospects/${id}`),
   updateProspect: (id, body) => request(`/prospects/${id}`, { method: 'PATCH', body }),
