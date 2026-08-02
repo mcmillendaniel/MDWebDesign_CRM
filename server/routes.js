@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, raw } from 'express';
 import {
   db,
   now,
@@ -11,6 +11,13 @@ import {
 import { PIPELINE_STAGES, ACTIVITY_METHODS, CALL_RESULTS, CONTACT_TYPES } from '../src/shared/constants.js';
 import { runScan } from './scan/scanner.js';
 import { applyScanResult } from './scan/merge.js';
+import {
+  IMPORT_FIELDS,
+  parseSpreadsheet,
+  suggestMapping,
+  normalizeBusinessName,
+  normalizeUrlKey,
+} from './import/spreadsheet.js';
 
 export const router = Router();
 
@@ -435,5 +442,113 @@ router.post('/import', (req, res) => {
       staff: (data.staff ?? []).length,
       activities: (data.activities ?? []).length,
     },
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Spreadsheet import (CSV / XLSX)
+//
+// Unlike the JSON backup restore above, this ADDS prospects to the existing
+// database. Two steps: upload the file to get its columns back, then post the
+// mapped rows once the operator has confirmed the column mapping.
+// ---------------------------------------------------------------------------
+const MAX_IMPORT_ROWS = 20000;
+
+router.post('/import/spreadsheet/preview', raw({ type: '*/*', limit: '25mb' }), (req, res) => {
+  let parsed;
+  try {
+    parsed = parseSpreadsheet(req.body, String(req.query.filename ?? ''));
+  } catch (err) {
+    return badRequest(res, err.message);
+  }
+  if (parsed.rows.length > MAX_IMPORT_ROWS) {
+    return badRequest(res, `File has ${parsed.rows.length} rows; the limit is ${MAX_IMPORT_ROWS}`);
+  }
+  res.json({
+    format: parsed.format,
+    columns: parsed.columns,
+    rows: parsed.rows,
+    fields: IMPORT_FIELDS,
+    mapping: suggestMapping(parsed.columns),
+  });
+});
+
+// Existing prospects, keyed for duplicate detection.
+function existingProspectKeys() {
+  const names = new Set();
+  const urls = new Set();
+  for (const row of db.prepare('SELECT business_name, url FROM prospects').all()) {
+    const nameKey = normalizeBusinessName(row.business_name);
+    const urlKey = normalizeUrlKey(row.url);
+    if (nameKey) names.add(nameKey);
+    if (urlKey) urls.add(urlKey);
+  }
+  return { names, urls };
+}
+
+// Appends; never deletes. Rows that match an existing prospect — or an earlier
+// row in the same file — on either name or website are skipped.
+const importProspectRows = db.transaction((rows) => {
+  const { names, urls } = existingProspectKeys();
+  const ts = now();
+
+  const insertProspect = db.prepare(
+    `INSERT INTO prospects (business_name, url, pipeline_stage, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  const insertContact = db.prepare(
+    `INSERT INTO contacts (prospect_id, type, value, value_norm, label, source, created_at)
+     VALUES (?, ?, ?, ?, ?, 'manual', ?)`,
+  );
+
+  let imported = 0;
+  const skipped = [];
+
+  rows.forEach((row, index) => {
+    const businessName = String(row?.businessName ?? '').trim();
+    if (!businessName) {
+      skipped.push({ index, businessName: '', reason: 'no prospect name' });
+      return;
+    }
+
+    const url = String(row?.url ?? '').trim();
+    const nameKey = normalizeBusinessName(businessName);
+    const urlKey = normalizeUrlKey(url);
+
+    if ((nameKey && names.has(nameKey)) || (urlKey && urls.has(urlKey))) {
+      skipped.push({ index, businessName, reason: 'duplicate' });
+      return;
+    }
+    if (nameKey) names.add(nameKey);
+    if (urlKey) urls.add(urlKey);
+
+    const id = insertProspect.run(businessName, url || null, PIPELINE_STAGES[0], ts, ts).lastInsertRowid;
+    for (const type of CONTACT_TYPES) {
+      const value = String(row?.[type === 'name' ? 'contactName' : type] ?? '').trim();
+      if (value) {
+        insertContact.run(id, type, value, normalizeContactValue(type, value), 'Imported', ts);
+      }
+    }
+    imported++;
+  });
+
+  return { imported, skipped };
+});
+
+router.post('/import/prospects', (req, res) => {
+  const rows = req.body?.rows;
+  if (!Array.isArray(rows)) return badRequest(res, 'Expected a "rows" array');
+  if (!rows.length) return badRequest(res, 'No rows to import');
+  if (rows.length > MAX_IMPORT_ROWS) {
+    return badRequest(res, `Too many rows (${rows.length}); the limit is ${MAX_IMPORT_ROWS}`);
+  }
+
+  const { imported, skipped } = importProspectRows(rows);
+  res.json({
+    ok: true,
+    imported,
+    skippedDuplicates: skipped.filter((s) => s.reason === 'duplicate').length,
+    skippedInvalid: skipped.filter((s) => s.reason !== 'duplicate').length,
+    skipped: skipped.slice(0, 100), // enough to review; keeps the response small
   });
 });

@@ -1,14 +1,18 @@
+async function unwrap(res) {
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Request failed (HTTP ${res.status})`);
+  }
+  return res.json();
+}
+
 async function request(path, options = {}) {
   const res = await fetch(`/api${path}`, {
     method: options.method ?? 'GET',
     headers: options.body ? { 'content-type': 'application/json' } : undefined,
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || `Request failed (HTTP ${res.status})`);
-  }
-  return res.json();
+  return unwrap(res);
 }
 
 export const api = {
@@ -37,4 +41,15 @@ export const api = {
 
   exportData: () => request('/export'),
   importData: (body) => request('/import', { method: 'POST', body }),
+
+  // Spreadsheet import: upload the raw file for parsing, then post mapped rows.
+  previewSpreadsheet: async (file) => {
+    const res = await fetch(`/api/import/spreadsheet/preview?filename=${encodeURIComponent(file.name)}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: file,
+    });
+    return unwrap(res);
+  },
+  importProspectRows: (rows) => request('/import/prospects', { method: 'POST', body: { rows } }),
 };

@@ -103,6 +103,14 @@ changes on its own).
 - **Activity log** — open-ended history per prospect. Each entry is a Call,
   Text, DM, or Email, with a timestamp and notes. Calls also get a result
   (Left voicemail / Spoke to front desk / Spoke to DM / No answer).
+- **Bulk import (CSV / Excel)** — **Import CSV / Excel** on the prospect list
+  loads a `.csv`, `.tsv`, or `.xlsx` list of prospects. It **adds** to what's
+  already there and skips any row that matches an existing prospect on name or
+  website, so re-importing an updated sheet only brings in the new rows. You
+  confirm the column mapping and see a preview before anything is saved.
+  Imported prospects are not scanned automatically — run scans yourself.
+  (Not to be confused with **Import JSON**, which is a full backup restore and
+  replaces everything.)
 
 ---
 

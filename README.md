@@ -48,6 +48,27 @@ commit it).
   and pick a backup file. **Import replaces everything currently in the database** (the app
   asks for confirmation first).
 
+## Importing a prospect list (CSV / Excel)
+
+**Import CSV / Excel** on the prospect list bulk-adds prospects from a `.csv`, `.tsv`, or
+`.xlsx` file. Unlike Import JSON, this **adds to** your existing prospects — it never
+deletes anything.
+
+- Put your column headers in the first row. The app guesses which column is which
+  (`Business Name`, `Company`, `Phone`, `Website`, …) and shows you the mapping plus a
+  preview before anything is written — change any of it from the dropdowns.
+- Columns you can map: **Prospect Name** (required), Contact Name, Phone, Email, and
+  Website URL. Other columns are ignored.
+- **Duplicates are skipped.** A row is a duplicate when its name or its website matches a
+  prospect already in the CRM, or an earlier row in the same file — so re-importing an
+  updated version of the same sheet only adds what's new. Punctuation, capitalization,
+  `www.`, and `https://` are ignored when comparing.
+- Imported prospects start in **Outreach in progress** and are **not scanned
+  automatically** — a big import would otherwise kick off hundreds of scans at once. Open
+  a prospect and click **Run Scan** when you're ready.
+- Rows with no prospect name are skipped. You get a per-row report of everything skipped
+  when the import finishes.
+
 ## How the scan treats your data
 
 Typed data is sacred — the scan **adds**, it never **overwrites**:

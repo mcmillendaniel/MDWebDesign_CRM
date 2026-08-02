@@ -4,6 +4,7 @@ import ProspectTable from '../components/ProspectTable.jsx';
 import KanbanBoard from '../components/KanbanBoard.jsx';
 import FilterBar from '../components/FilterBar.jsx';
 import AddProspectModal from '../components/AddProspectModal.jsx';
+import ImportSpreadsheetModal from '../components/ImportSpreadsheetModal.jsx';
 import { btnPrimary, btnSecondary } from '../components/Modal.jsx';
 
 const EMPTY_FILTERS = { stage: '', seoMin: '', seoMax: '', leadScore: '', activityFrom: '', activityTo: '' };
@@ -14,6 +15,7 @@ export default function ListPage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [view, setView] = useState('table');
   const [showAdd, setShowAdd] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [error, setError] = useState(null);
   const fileRef = useRef(null);
 
@@ -77,6 +79,7 @@ export default function ListPage() {
           <button className={btnSecondary} onClick={handleExport}>Export JSON</button>
           <button className={btnSecondary} onClick={() => fileRef.current?.click()}>Import JSON</button>
           <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={handleImportFile} />
+          <button className={btnSecondary} onClick={() => setShowImport(true)}>Import CSV / Excel</button>
           <button className={btnPrimary} onClick={() => setShowAdd(true)}>+ Add Prospect</button>
         </div>
       </div>
@@ -114,6 +117,9 @@ export default function ListPage() {
       )}
 
       {showAdd && <AddProspectModal onClose={() => setShowAdd(false)} />}
+      {showImport && (
+        <ImportSpreadsheetModal onClose={() => setShowImport(false)} onImported={load} />
+      )}
     </div>
   );
 }
